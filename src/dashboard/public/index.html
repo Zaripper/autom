@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>autom orders</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Hanken+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bench: #e5e8eb;
+  --slip: #fcfcfa;
+  --ink: #18232e;
+  --ink-soft: #55616d;
+  --rule: #c9d0d7;
+  --signal: #2149c9;
+  --signal-soft: #dfe6fa;
+  --go: #1d7a52;
+  --go-soft: #d9efe4;
+  --hold: #8f5409;
+  --hold-soft: #f6e8cc;
+  --void: #b3261e;
+  --void-soft: #f6dcda;
+  --ui: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --slip-font: "Courier Prime", "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bench); color: var(--ink); font: 15px/1.45 var(--ui); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+.app { height: 100%; display: grid; grid-template-rows: auto 1fr; grid-template-columns: 300px minmax(0, 1fr) 360px; }
+.topwrap { grid-column: 1 / -1; }
+.top { display: flex; align-items: center; gap: 14px; padding: 10px 18px; border-bottom: 1px solid var(--rule); background: var(--slip); }
+.brand { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.top .store { color: var(--ink-soft); }
+.grow { flex: 1; }
+.pill { font-size: 13px; padding: 2px 10px; border-radius: 99px; background: var(--bench); color: var(--ink-soft); }
+.pill.warn { background: var(--hold-soft); color: var(--hold); }
+.pill.ok { background: var(--go-soft); color: var(--go); }
+
+.alert { display: flex; align-items: center; gap: 12px; padding: 9px 18px; background: var(--void-soft); color: var(--void); border-bottom: 1px solid var(--rule); }
+.alert[hidden] { display: none; }
+.alert span { flex: 1; }
+.alert button { border: 1px solid currentColor; background: none; border-radius: 4px; padding: 0 10px; color: inherit; }
+.list-pane { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--rule); }
+.tabs { display: flex; gap: 4px; padding: 10px 12px 0; }
+.tabs button { flex: 1; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: none; font-weight: 600; color: var(--ink-soft); }
+.tabs button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--signal); }
+.count { display: inline-block; min-width: 20px; margin-left: 6px; padding: 0 6px; border-radius: 99px; background: var(--hold); color: #fff; font-size: 12px; text-align: center; }
+.count:empty { display: none; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 12px; }
+.filters button { padding: 3px 10px; border: 1px solid var(--rule); border-radius: 99px; background: var(--slip); font-size: 13px; }
+.filters button[aria-pressed="true"] { background: var(--ink); border-color: var(--ink); color: var(--slip); }
+#list { list-style: none; margin: 0; padding: 0 8px 12px; overflow-y: auto; flex: 1; }
+#list li button { width: 100%; text-align: left; display: block; padding: 10px 12px; margin-bottom: 4px; border: 1px solid transparent; border-radius: 6px; background: none; }
+#list li button:hover { background: var(--slip); }
+#list li button[aria-current="true"] { background: var(--slip); border-color: var(--rule); box-shadow: inset 3px 0 0 var(--signal); }
+.row1 { display: flex; justify-content: space-between; gap: 8px; font-weight: 600; }
+.row2 { display: flex; justify-content: space-between; gap: 8px; color: var(--ink-soft); font-size: 13px; }
+.row2 span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--ink-soft); }
+.dot.confirmed { background: var(--signal); } .dot.fulfilled { background: var(--go); }
+.dot.pending_confirmation { background: var(--hold); } .dot.cancelled { background: var(--void); }
+.flash { animation: flash 2.4s ease-out; }
+@keyframes flash { from { background: var(--signal-soft); } to { background: transparent; } }
+.empty { padding: 28px 18px; color: var(--ink-soft); }
+.empty strong { display: block; color: var(--ink); margin-bottom: 4px; }
+
+.detail { overflow-y: auto; padding: 26px 28px 60px; min-width: 0; }
+.slip { position: relative; max-width: 560px; margin: 0 auto 28px; padding: 26px 28px 30px; background: var(--slip); border: 1px solid var(--rule); border-bottom: 0; }
+.slip::after { content: ""; position: absolute; left: -1px; right: -1px; bottom: -9px; height: 9px;
+  background: linear-gradient(135deg, var(--slip) 4.5px, transparent 0) 0 0 / 9px 9px repeat-x, linear-gradient(225deg, var(--slip) 4.5px, transparent 0) 0 0 / 9px 9px repeat-x; }
+.slip-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.slip h2 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+.badge { padding: 2px 10px; border-radius: 99px; font-size: 13px; font-weight: 600; }
+.badge.confirmed { background: var(--signal-soft); color: var(--signal); }
+.badge.fulfilled { background: var(--go-soft); color: var(--go); }
+.badge.pending_confirmation { background: var(--hold-soft); color: var(--hold); }
+.badge.cancelled { background: var(--void-soft); color: var(--void); }
+.meta { margin: 4px 0 0; color: var(--ink-soft); font-size: 14px; }
+.block { margin-top: 22px; padding-top: 16px; border-top: 1px dashed var(--rule); }
+.block h3 { margin: 0 0 8px; font-size: 15px; }
+.fact { display: grid; grid-template-columns: 76px 1fr auto; gap: 10px; align-items: start; padding: 3px 0; font-family: var(--slip-font); font-size: 15px; }
+.fact .k { color: var(--ink-soft); }
+.fact .v { overflow-wrap: anywhere; }
+.copy { border: 1px solid var(--rule); background: var(--slip); border-radius: 4px; padding: 0 8px; font: 13px var(--ui); color: var(--ink-soft); }
+.line { display: grid; grid-template-columns: 32px 1fr auto; gap: 10px; padding: 4px 0; font-family: var(--slip-font); font-size: 15px; }
+.line small { display: block; color: var(--ink-soft); font-size: 12px; }
+.line .amt { text-align: right; }
+.total { display: flex; justify-content: space-between; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--ink); font-family: var(--slip-font); font-weight: 700; font-size: 18px; }
+.note { margin-top: 12px; padding: 8px 10px; background: var(--hold-soft); border-radius: 4px; font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+.btn { padding: 9px 16px; border-radius: 6px; border: 1px solid var(--rule); background: var(--slip); font-weight: 600; }
+.btn.primary { background: var(--signal); border-color: var(--signal); color: #fff; }
+.btn.danger { color: var(--void); }
+.btn.danger.armed { background: var(--void); border-color: var(--void); color: #fff; }
+.btn:disabled { opacity: .5; cursor: default; }
+
+.chat { display: flex; flex-direction: column; min-height: 0; border-left: 1px solid var(--rule); background: var(--slip); }
+.chat-head { padding: 12px 16px; border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 10px; }
+.chat-head .who { flex: 1; min-width: 0; }
+.chat-head .who strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-head .who span { color: var(--ink-soft); font-size: 13px; }
+.msgs { flex: 1; overflow-y: auto; padding: 14px 14px 6px; display: flex; flex-direction: column; gap: 8px; }
+.msg { max-width: 86%; padding: 7px 11px; border-radius: 12px; background: var(--bench); white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.user { align-self: flex-start; border-bottom-left-radius: 3px; }
+.msg.assistant { align-self: flex-end; background: var(--signal-soft); border-bottom-right-radius: 3px; }
+.msg.owner { align-self: flex-end; background: var(--ink); color: var(--slip); border-bottom-right-radius: 3px; }
+.msg small { display: block; font-size: 11px; opacity: .7; margin-bottom: 1px; }
+.composer { padding: 10px 12px 12px; border-top: 1px solid var(--rule); }
+.composer textarea { width: 100%; min-height: 64px; resize: vertical; padding: 8px 10px; border: 1px solid var(--rule); border-radius: 6px; font: inherit; background: #fff; }
+.composer .hint { margin: 6px 0 8px; font-size: 12.5px; color: var(--ink-soft); }
+.err { color: var(--void); font-size: 13px; margin-top: 6px; }
+
+@media (max-width: 1100px) {
+  .app { grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: auto 1fr auto; }
+  .chat { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--rule); max-height: 50vh; }
+}
+@media (max-width: 720px) {
+  .app { display: block; height: auto; }
+  .list-pane { border-right: 0; border-bottom: 1px solid var(--rule); max-height: 40vh; }
+  .detail { padding: 18px 12px 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .flash { animation: none; } }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topwrap">
+  <header class="top">
+    <span class="brand">autom</span>
+    <span class="store" id="store"></span>
+    <span class="grow"></span>
+    <span id="pills"></span>
+  </header>
+  <div class="alert" id="alert" role="alert" hidden></div>
+  </div>
+  <nav class="list-pane" aria-label="Orders and chats">
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tab-orders" aria-selected="true">Orders</button>
+      <button role="tab" id="tab-chats" aria-selected="false">Chats<span class="count" id="attn"></span></button>
+    </div>
+    <div class="filters" id="filters"></div>
+    <ul id="list"></ul>
+  </nav>
+  <main class="detail" id="detail"></main>
+  <aside class="chat" id="chat"></aside>
+</div>
+
+<script>
+// Every piece of customer text goes in through textContent, never innerHTML, so a hostile message cannot inject markup.
+const $ = (s) => document.querySelector(s);
+function h(tag, props = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v === false || v == null) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid.nodeType ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+async function api(path, opts = {}) {
+  const r = await fetch(path, { method: opts.method || 'GET', headers: { 'X-Autom': '1', 'Content-Type': 'application/json' }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || r.statusText);
+  return data;
+}
+
+const STATUS = { confirmed: 'To fulfil', fulfilled: 'Fulfilled', pending_confirmation: 'Awaiting customer', cancelled: 'Cancelled' };
+const FILTERS = [['confirmed', 'To fulfil'], ['pending_confirmation', 'Awaiting customer'], ['fulfilled', 'Fulfilled'], ['cancelled', 'Cancelled'], ['all', 'All']];
+const state = { tab: 'orders', filter: 'confirmed', orders: [], chats: [], orderId: null, chatId: null, messages: [], currency: 'DZD', flash: new Set(), error: '' };
+
+const money = (n, cur = state.currency) => { try { return new Intl.NumberFormat('fr-DZ', { style: 'currency', currency: cur, minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(n); } catch { return `${n} ${cur}`; } };
+const platformName = (p) => (p === 'instagram' ? 'Instagram' : p === 'messenger' ? 'Messenger' : 'Chat');
+const fmtDate = (ms) => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+function ago(ms) {
+  const s = Math.max(1, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.round(s / 60)} min ago`;
+  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+  return `${Math.round(s / 86400)} d ago`;
+}
+const chatName = (c) => c.displayName || `Customer ${String(c.externalId).slice(-5)}`;
+
+async function loadStatus() {
+  const s = await api('/api/status');
+  state.currency = s.currency;
+  $('#store').textContent = s.storeName;
+  const pills = $('#pills'); pills.replaceChildren();
+  if (s.dryRun) pills.append(h('span', { class: 'pill warn' }, 'Dry run: replies are logged, not sent'), ' ');
+  pills.append(h('span', { class: 'pill' + (s.channels.instagram ? ' ok' : '') }, s.channels.instagram ? 'Instagram connected' : 'Instagram off'), ' ',
+    h('span', { class: 'pill' + (s.channels.messenger ? ' ok' : '') }, s.channels.messenger ? 'Messenger connected' : 'Messenger off'));
+}
+async function loadOrders() {
+  state.orders = await api('/api/orders' + (state.filter === 'all' ? '' : `?status=${state.filter}`));
+  renderList();
+}
+async function loadChats() {
+  state.chats = await api('/api/conversations');
+  const n = state.chats.filter((c) => c.mode === 'human').length;
+  $('#attn').textContent = n ? String(n) : '';
+  if (state.tab === 'chats') renderList();
+}
+
+function renderTabs() {
+  for (const t of ['orders', 'chats']) $(`#tab-${t}`).setAttribute('aria-selected', String(state.tab === t));
+  const f = $('#filters'); f.replaceChildren();
+  if (state.tab === 'orders') for (const [key, label] of FILTERS) f.append(h('button', { 'aria-pressed': String(state.filter === key), onclick: async () => { state.filter = key; renderTabs(); await loadOrders(); } }, label));
+}
+
+function renderList() {
+  const ul = $('#list'); ul.replaceChildren();
+  if (state.tab === 'orders') {
+    if (!state.orders.length) ul.append(h('li', { class: 'empty' }, h('strong', {}, 'Nothing here yet'), state.filter === 'confirmed' ? 'Orders show up as soon as a customer confirms.' : 'No orders with this status.'));
+    for (const o of state.orders) {
+      const b = h('button', { 'aria-current': String(o.id === state.orderId), class: state.flash.has(o.id) ? 'flash' : '', onclick: () => selectOrder(o.id) },
+        h('div', { class: 'row1' }, h('span', {}, h('span', { class: 'dot ' + o.status }), `Order ${o.id}, ${o.customerName}`), h('span', {}, money(o.total, o.currency))),
+        h('div', { class: 'row2' }, h('span', {}, `${platformName(o.chat?.platform)}, ${STATUS[o.status] || o.status}`), h('span', {}, ago(o.confirmedAt || o.createdAt))));
+      ul.append(h('li', {}, b));
+    }
+  } else {
+    if (!state.chats.length) ul.append(h('li', { class: 'empty' }, h('strong', {}, 'No chats yet'), 'Customer messages will appear here.'));
+    for (const c of state.chats) {
+      ul.append(h('li', {}, h('button', { 'aria-current': String(c.id === state.chatId), onclick: () => openChat(c.id) },
+        h('div', { class: 'row1' }, h('span', {}, chatName(c)), c.mode === 'human' ? h('span', { class: 'badge pending_confirmation' }, 'Needs you') : h('span', {}, platformName(c.platform))),
+        h('div', { class: 'row2' }, h('span', {}, c.lastContent || ''), h('span', {}, ago(c.updatedAt))))));
+    }
+  }
+}
+
+function copyButton(text) {
+  const b = h('button', { class: 'copy', onclick: async () => { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; setTimeout(() => (b.textContent = 'Copy'), 1200); } catch { b.textContent = 'Select it'; } } }, 'Copy');
+  return b;
+}
+const fact = (k, v, copy = true) => h('div', { class: 'fact' }, h('span', { class: 'k' }, k), h('span', { class: 'v' }, v), copy ? copyButton(v) : h('span'));
+
+async function setStatus(id, status) {
+  try { await api(`/api/orders/${id}/status`, { method: 'POST', body: { status } }); state.error = ''; }
+  catch (e) { state.error = e.message; }
+  await loadOrders(); await selectOrder(id, false);
+}
+function action(label, cls, onclick, armLabel) {
+  const b = h('button', { class: 'btn ' + cls, onclick: (ev) => {
+    if (armLabel && !b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = armLabel; setTimeout(() => { b.classList.remove('armed'); b.textContent = label; }, 3500); return; }
+    onclick(ev);
+  } }, label);
+  return b;
+}
+
+async function selectOrder(id, openThread = true) {
+  state.orderId = id;
+  const o = await api(`/api/orders/${id}`);
+  renderList();
+  const d = $('#detail'); d.replaceChildren();
+  const actions = h('div', { class: 'actions' });
+  if (o.status === 'confirmed') actions.append(action('Mark fulfilled', 'primary', () => setStatus(id, 'fulfilled')), action('Cancel order', 'danger', () => setStatus(id, 'cancelled'), 'Click again to cancel'));
+  else if (o.status === 'pending_confirmation') actions.append(action('Cancel draft', 'danger', () => setStatus(id, 'cancelled'), 'Click again to cancel'));
+  else actions.append(action('Move back to to-fulfil', '', () => setStatus(id, 'confirmed')));
+
+  d.append(h('article', { class: 'slip' },
+    h('div', { class: 'slip-head' }, h('h2', {}, `Order ${o.id}`), h('span', { class: 'badge ' + o.status }, STATUS[o.status] || o.status)),
+    h('p', { class: 'meta' }, o.confirmedAt ? `Confirmed ${fmtDate(o.confirmedAt)}` : `Started ${fmtDate(o.createdAt)}, waiting for the customer to confirm`),
+    h('p', { class: 'meta' }, `${platformName(o.chat?.platform)}${o.chat?.displayName ? ', ' + o.chat.displayName : ''}`),
+    h('div', { class: 'block' }, h('h3', {}, 'Customer'), fact('Name', o.customerName), fact('Phone', o.phone), fact('Address', o.address)),
+    h('div', { class: 'block' }, h('h3', {}, 'Items'),
+      o.items.map((i) => h('div', { class: 'line' }, h('span', {}, `${i.qty}x`), h('span', {}, i.name, h('small', {}, `${i.sku}, ${money(i.unitPrice, o.currency)} each`)), h('span', { class: 'amt' }, money(i.qty * i.unitPrice, o.currency)))),
+      h('div', { class: 'total' }, h('span', {}, 'Total'), h('span', {}, money(o.total, o.currency))),
+      o.notes ? h('div', { class: 'note' }, `Customer note: ${o.notes}`) : null),
+    actions,
+    state.error ? h('div', { class: 'err', role: 'alert' }, state.error) : null));
+  if (openThread && o.chat) await openChat(o.chat.id);
+}
+
+async function openChat(id) {
+  state.chatId = id;
+  state.messages = await api(`/api/conversations/${id}/messages`);
+  if (!state.chats.find((c) => c.id === id)) await loadChats();
+  renderChat();
+  if (state.tab === 'chats') renderList();
+}
+function renderChat() {
+  const pane = $('#chat'); const keep = pane.querySelector('textarea')?.value || '';
+  pane.replaceChildren();
+  const c = state.chats.find((x) => x.id === state.chatId);
+  if (!c) { pane.append(h('div', { class: 'empty' }, h('strong', {}, 'No chat open'), 'Pick an order or a chat to read the conversation.')); return; }
+  const human = c.mode === 'human';
+  const msgs = h('div', { class: 'msgs' }, state.messages.map((m) => h('div', { class: 'msg ' + m.role }, m.role === 'user' ? null : h('small', {}, m.role === 'owner' ? 'You' : 'Assistant'), m.content)));
+  const ta = h('textarea', { 'aria-label': 'Message to the customer', placeholder: 'Write to the customer' }); ta.value = keep;
+  const err = h('div', { class: 'err', role: 'alert' });
+  const send = h('button', { class: 'btn primary', onclick: async () => {
+    const text = ta.value.trim(); if (!text) return;
+    send.disabled = true; err.textContent = '';
+    try { await api(`/api/conversations/${c.id}/reply`, { method: 'POST', body: { text } }); ta.value = ''; await loadChats(); await openChat(c.id); }
+    catch (e) { err.textContent = e.message; send.disabled = false; }
+  } }, 'Send as you');
+  pane.append(
+    h('div', { class: 'chat-head' },
+      h('div', { class: 'who' }, h('strong', {}, chatName(c)), h('span', {}, `${platformName(c.platform)}, ${human ? 'you are in charge' : 'assistant is replying'}`)),
+      h('button', { class: 'btn', onclick: async () => { await api(`/api/conversations/${c.id}/mode`, { method: 'POST', body: { mode: human ? 'bot' : 'human' } }); await loadChats(); await openChat(c.id); } }, human ? 'Hand back to assistant' : 'Take over')),
+    msgs,
+    h('div', { class: 'composer' }, ta, h('p', { class: 'hint' }, human ? 'The assistant is paused for this chat.' : 'Sending a message pauses the assistant for this chat.'), send, err));
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+$('#tab-orders').onclick = async () => { state.tab = 'orders'; renderTabs(); await loadOrders(); };
+$('#tab-chats').onclick = async () => { state.tab = 'chats'; renderTabs(); await loadChats(); renderList(); };
+
+function listen() {
+  const es = new EventSource('/api/events');
+  const parse = (e) => JSON.parse(e.data);
+  es.addEventListener('order', async (e) => {
+    const ev = parse(e);
+    if (ev.kind === 'confirmed') { state.flash.add(ev.order.id); setTimeout(() => { state.flash.delete(ev.order.id); }, 2600); if (document.hidden) document.title = `New order ${ev.order.id} - autom`; }
+    await loadOrders(); if (state.orderId === ev.order.id) await selectOrder(ev.order.id, false);
+  });
+  es.addEventListener('message', async (e) => {
+    const ev = parse(e);
+    await loadChats();
+    if (ev.conversationId === state.chatId) await openChat(state.chatId);
+  });
+  es.addEventListener('conversation', () => loadChats());
+  es.addEventListener('error', (e) => {
+    if (!e.data) return; // plain connection hiccup, the browser reconnects by itself
+    const ev = parse(e);
+    const box = $('#alert'); box.replaceChildren(h('span', {}, `The assistant could not answer a customer (${ev.where}): ${ev.message}`), h('button', { onclick: () => (box.hidden = true) }, 'Dismiss'));
+    box.hidden = false;
+  });
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) document.title = 'autom orders'; });
+
+(async function init() {
+  renderTabs(); renderChat();
+  await loadStatus(); await Promise.all([loadOrders(), loadChats()]);
+  $('#detail').append(h('div', { class: 'empty' }, h('strong', {}, 'Select an order'), 'Its customer details, items and conversation open here.'));
+  listen();
+  setInterval(() => { if (!document.hidden) { loadOrders(); loadChats(); } }, 60000);
+})();
+</script>
+</body>
+</html>

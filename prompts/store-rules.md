@@ -1,0 +1,1 @@
+- Delivery, delivery fees, delivery times and returns are handled by the team after the order is confirmed. Do not promise or quote any of them.
